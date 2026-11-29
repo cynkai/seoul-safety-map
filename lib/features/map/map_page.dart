@@ -218,14 +218,15 @@ class _MapPageState extends State<MapPage> {
     _mapController.move(myLocation, _zoom);
   }
 
-  /// Lists the closest facilities of each type to the current location,
+  /// Lists the closest facilities of each type to the current location or map center,
   /// regardless of the radius and type filters, with a directions link.
   Future<void> _showNearest() async {
     final vm = widget.vm;
-    final from = vm.myLocation;
-    if (from == null) {
+    final currentLocation = vm.canFilterByRadius ? vm.myLocation : null;
+    final from = currentLocation ?? _mapController.camera.center;
+    if (!vm.isInSeoul(from)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('현재 위치를 알 수 없어 가까운 시설을 찾을 수 없습니다.')),
+        const SnackBar(content: Text('지도를 서울로 옮기거나 구를 추가해 주세요.')),
       );
       return;
     }
@@ -243,14 +244,18 @@ class _MapPageState extends State<MapPage> {
           controller: scrollController,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
-            const Text(
-              '지금 가장 가까운 안전시설',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              currentLocation != null
+                  ? '현재 위치에서 가까운 안전시설'
+                  : '지도 중심에서 가까운 안전시설',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            const Text(
-              '현재 위치에서 직선거리 기준입니다. 반경·유형 필터와 관계없이 전체 시설에서 찾습니다.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+            Text(
+              currentLocation != null
+                  ? '현재 위치에서의 직선거리입니다. 반경·유형 필터와 관계없이 전체 시설에서 찾습니다.'
+                  : '지도 중심에서의 직선거리입니다. 지도를 움직여 기준점을 바꿀 수 있습니다. 반경·유형 필터와 관계없이 전체 시설에서 찾습니다.',
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
             ),
             if (groups.isEmpty)
               const Padding(
@@ -472,24 +477,28 @@ class _MapPageState extends State<MapPage> {
                   _fab(
                     hero: 'zoom_in',
                     icon: Icons.add,
+                    tooltip: '확대',
                     onTap: _zoomIn,
                   ),
                   const SizedBox(height: 10),
                   _fab(
                     hero: 'zoom_out',
                     icon: Icons.remove,
+                    tooltip: '축소',
                     onTap: _zoomOut,
                   ),
                   const SizedBox(height: 10),
                   _fab(
                     hero: 'my_loc',
                     icon: Icons.my_location,
+                    tooltip: '현재 위치로 이동',
                     onTap: _goMyLocation,
                   ),
                   const SizedBox(height: 10),
                   _fab(
                     hero: 'nearest',
                     icon: Icons.near_me,
+                    tooltip: '가까운 안전시설',
                     onTap: _showNearest,
                   ),
                 ],
@@ -666,10 +675,12 @@ class _MapPageState extends State<MapPage> {
   Widget _fab({
     required String hero,
     required IconData icon,
+    required String tooltip,
     required VoidCallback onTap,
   }) {
     return FloatingActionButton.small(
       heroTag: hero,
+      tooltip: tooltip,
       backgroundColor: _purple,
       onPressed: onTap,
       child: Icon(
